@@ -1,0 +1,102 @@
+name: CI
+
+# Runs the full quality gate on every pull request to main, on every push to
+# main, and by hand. It publishes nothing and reads no secret.
+#
+# Every action is pinned to a full commit SHA, with the release tag that SHA
+# was read from in a trailing comment. A tag can be moved; a commit cannot.
+# Moving an action to a newer release means reading the new tag's commit and
+# changing the SHA and the comment together.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  gate:
+    name: Full quality gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    # No service containers. The Elixir side is one pure function over what
+    # riddler presents, so the suite needs nothing but the BEAM. The browser
+    # harness is a later piece of work and gets its own job when it lands.
+
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      # Single source of truth for the toolchain: a version duplicated into
+      # this file drifts the first time mise.toml moves. mise itself is not
+      # used to provision CI - it would build Erlang from source.
+      - name: Read the toolchain out of mise.toml
+        id: toolchain
+        run: |
+          set -euo pipefail
+          erlang="$(sed -n 's/^erlang *= *"\(.*\)".*$/\1/p' mise.toml | head -1)"
+          elixir="$(sed -n 's/^elixir *= *"\(.*\)".*$/\1/p' mise.toml | head -1)"
+          test -n "$erlang" || { echo "no erlang version in mise.toml" >&2; exit 1; }
+          test -n "$elixir" || { echo "no elixir version in mise.toml" >&2; exit 1; }
+          echo "erlang=$erlang" >> "$GITHUB_OUTPUT"
+          echo "elixir=$elixir" >> "$GITHUB_OUTPUT"
+
+      - uses: erlef/setup-beam@54075bcc5e249e4758d363f27d099f55d843f124 # v1.24.1
+        with:
+          otp-version: ${{ steps.toolchain.outputs.erlang }}
+          elixir-version: ${{ steps.toolchain.outputs.elixir }}
+
+      # _build carries the Dialyzer PLT
+      # (_build/dev/dialyxir_erlang-*_elixir-*_deps-dev.plt), so this cache is
+      # the PLT cache too. The key is derived from mix.lock, which is the whole
+      # pin: every dependency here is a Hex package, so nothing authenticates
+      # to anything and the default GITHUB_TOKEN with the read-only `contents`
+      # permission above is all this job needs.
+      #
+      # Known tradeoff, the same one the rest of the family accepts: a warm
+      # _build means the compile stage is incremental, so warnings_as_errors
+      # only sees files this push actually recompiles. Deleting the cache is
+      # how to get a from-scratch compile when one is wanted.
+      - name: Cache deps and build
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: |
+            deps
+            _build
+          key: mix-${{ runner.os }}-otp${{ steps.toolchain.outputs.erlang }}-ex${{ steps.toolchain.outputs.elixir }}-${{ hashFiles('mix.lock') }}
+          restore-keys: |
+            mix-${{ runner.os }}-otp${{ steps.toolchain.outputs.erlang }}-ex${{ steps.toolchain.outputs.elixir }}-
+
+      - name: Fetch dependencies
+        run: mix deps.get
+
+      # The gate is the whole job. It formats, compiles with warnings as
+      # errors, runs credo --strict, dialyzer, the deps audit, the README
+      # stage and the full suite with coverage, printing detail under any
+      # failing stage - so a red run is diagnosable from this log alone.
+      # Six stages report as skipped: doctor, gettext and sobelow, none
+      # installed here (they are the manifest's not_applicable_skips), the two
+      # docs stages, which need ex_doc, and diataxis, which is opt-in and not
+      # enabled in .quality.exs.
+      #
+      # Same reasoning as the toolchain step, applied to the gate itself: the
+      # command is read out of .claude/wurk.json rather than written here, so
+      # the gate CI runs and the gate an agent must have green before
+      # committing are one definition with one place to change it. It is read
+      # and executed inside the step rather than interpolated into `run:`, so
+      # a repository file never reaches the shell as expression text.
+      - name: Full quality gate
+        run: |
+          set -euo pipefail
+          mapfile -t cmd < <(jq -er '.gate.full[]' .claude/wurk.json)
+          test "${#cmd[@]}" -gt 0 || { echo "gate.full is empty" >&2; exit 1; }
+          echo "gate command (.claude/wurk.json gate.full): ${cmd[*]}"
+          "${cmd[@]}"
