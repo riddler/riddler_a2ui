@@ -41,6 +41,7 @@ defmodule RiddlerA2UI.Mapping do
       components: [],
       responses: %{},
       findings: %{},
+      secrets: [],
       unmapped: []
     }
 
@@ -49,10 +50,14 @@ defmodule RiddlerA2UI.Mapping do
 
     %{
       components: [root | Enum.reverse(acc.components)],
-      data_model: %{"responses" => acc.responses, "findings" => acc.findings},
+      data_model: %{"responses" => without_secrets(acc), "findings" => acc.findings},
       unmapped: Enum.reverse(acc.unmapped)
     }
   end
+
+  # Nothing is written where an obscured field is bound: a response at a
+  # secret question's key is dropped whichever element wrote it.
+  defp without_secrets(acc), do: Map.drop(acc.responses, acc.secrets)
 
   @spec question_keys(map()) :: [String.t()]
   def question_keys(screen) do
@@ -240,7 +245,7 @@ defmodule RiddlerA2UI.Mapping do
       "variant" => "obscured"
     }
 
-    question(component, key, Map.delete(element, "value"), acc)
+    question(component, key, Map.delete(element, "value"), %{acc | secrets: [key | acc.secrets]})
   end
 
   defp map_typed("group", key, element, acc) do
