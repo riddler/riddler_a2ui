@@ -312,6 +312,35 @@ defmodule RiddlerA2UITest do
       assert data_model(surface)["responses"] == %{}
     end
 
+    # Sabotage: skip dropping the responses at a secret question's key -> red.
+    test "carries no value where an obscured field is bound, whichever element writes it" do
+      text = %{
+        "type" => "text_question",
+        "key" => "card_pin",
+        "label" => "PIN",
+        "value" => @sentinel
+      }
+
+      secret = %{
+        "type" => "secret_question",
+        "key" => "card_pin",
+        "label" => "PIN",
+        "held" => false
+      }
+
+      nested = %{"type" => "row", "key" => "pair", "elements" => [secret]}
+
+      for elements <- [
+            [text, secret],
+            [secret, text],
+            [text, %{"type" => "group", "key" => "box", "elements" => [nested]}]
+          ] do
+        surface = surface!(answer(elements))
+        refute JSON.encode!(surface.message) =~ @sentinel
+        refute Map.has_key?(data_model(surface)["responses"], "card_pin")
+      end
+    end
+
     # Sabotage: refuse a screen that shows a secret question -> red.
     test "does not refuse the screen" do
       {:ok, answer} = Fixture.present()
