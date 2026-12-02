@@ -34,23 +34,31 @@ Its own `mix.exs` asks for one runtime dependency and no more:
 ```elixir
 def deps do
   [
-    {:riddler, "~> 0.9"}
+    {:riddler, "~> 0.10"}
   ]
 end
 ```
 
 ## Basic usage
 
-There is nothing to call yet. Compiling the package is the whole of what it does
-at this version:
+Hand `RiddlerA2UI.surface/2` the answer `Riddler.Journey.present/3` gives for a
+screen, and encode the message it writes:
 
-```bash
-mix compile
+```elixir
+{:ok, answer} =
+  Riddler.Journey.present(document, {:screen, "patron_details", %{"supports" => ["riddler.screens/2"]}}, root)
+
+{:ok, %RiddlerA2UI.Surface{message: message, unmapped: unmapped}} = RiddlerA2UI.surface(answer)
+JSON.encode!(message)
 ```
 
-The function from a presented patron registration screen to an A2UI surface
-comes with the next piece of work, and the browser page that draws it will live
-in `harness/` as a development dependency only.
+The message is one A2UI 1.0 `createSurface` for the basic catalog. Each
+question is bound under `/responses/KEY`, a button sends an event named by its
+outcome, and a secret question is an obscured text field the surface writes no
+value for. `unmapped` lists each element and part of the answer the surface
+does not draw. `RiddlerA2UI.findings_update/3` writes a submit's findings as a
+data model update for the same surface. The browser page that draws a surface
+will live in `harness/` as a development dependency only.
 
 ## Documentation
 
@@ -61,7 +69,7 @@ in `harness/` as a development dependency only.
 ## Compatibility
 
 RiddlerA2UI needs Elixir 1.18 or later (`elixir: "~> 1.18"`). It has one
-runtime dependency, [riddler](https://hex.pm/packages/riddler) `~> 0.9`, which
+runtime dependency, [riddler](https://hex.pm/packages/riddler) `~> 0.10`, which
 presents each step of a Journey. Nothing in the statifier family is a
 dependency.
 
