@@ -1,0 +1,22 @@
+{
+  "name": "riddler-a2ui-harness",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Development harness only: draws RiddlerA2UI surfaces with the official A2UI React renderer in a browser. Never published, never shipped.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "build": "esbuild src/main.jsx --bundle --format=esm --jsx=automatic --outfile=dist/main.js --define:process.env.NODE_ENV=\\\"production\\\" --minify --sourcemap",
+    "proof": "node proof.mjs"
+  },
+  "devDependencies": {
+    "@a2ui/markdown-it": "0.2.4",
+    "@a2ui/react": "0.16.1",
+    "@a2ui/web_core": "0.16.1",
+    "esbuild": "0.28.2",
+    "playwright": "1.65.1",
+    "react": "19.2.9",
+    "react-dom": "19.2.9",
+    "zod": "3.25.76"
+  }
+}

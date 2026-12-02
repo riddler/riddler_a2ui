@@ -58,7 +58,8 @@ outcome, and a secret question is an obscured text field the surface writes no
 value for. `unmapped` lists each element and part of the answer the surface
 does not draw. `RiddlerA2UI.findings_update/3` writes a submit's findings as a
 data model update for the same surface. The browser page that draws a surface
-will live in `harness/` as a development dependency only.
+lives in `harness/`, as a development dependency only, and what it showed is
+in [the report](docs/report.md).
 
 ## Documentation
 
