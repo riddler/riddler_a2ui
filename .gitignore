@@ -31,3 +31,9 @@ riddler_a2ui-*.tar
 
 # Local beads telemetry churn; the tracker syncs to DoltHub, not over git.
 .beads/interactions.jsonl
+
+# The browser harness: its installed packages, its built bundle and the
+# observations a proof run writes are never committed.
+/harness/node_modules/
+/harness/dist/
+/harness/observations.json
