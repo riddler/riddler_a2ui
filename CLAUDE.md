@@ -20,9 +20,10 @@ keeping or seeding, that is a new decision with its own repository or release
 bead, never a version bump here.
 
 The only runtime dependency is `riddler`. Floors: Elixir 1.18 and `riddler`
-0.9. Nothing in the statifier family is a dependency.
+0.10. Nothing in the statifier family is a dependency.
 
-`lib/riddler_a2ui.ex` holds a moduledoc and nothing else for now.
+`RiddlerA2UI.surface/2` is the function; `RiddlerA2UI.findings_update/3`
+writes a submit's findings for the surface it drew.
 
 The renderer will live in `harness/`, as a **development dependency only**: a
 small browser page that draws what the function produces so a person can look

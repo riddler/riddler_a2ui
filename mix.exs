@@ -10,6 +10,7 @@ defmodule RiddlerA2UI.MixProject do
       app: :riddler_a2ui,
       version: @version,
       elixir: "~> 1.18",
+      elixirc_paths: elixirc_paths(Mix.env()),
       start_permanent: Mix.env() == :prod,
       deps: deps(),
       name: "RiddlerA2UI",
@@ -25,6 +26,9 @@ defmodule RiddlerA2UI.MixProject do
     ]
   end
 
+  defp elixirc_paths(:test), do: ["lib", "test/support"]
+  defp elixirc_paths(_env), do: ["lib"]
+
   def application do
     [
       extra_applications: [:logger]
@@ -38,7 +42,7 @@ defmodule RiddlerA2UI.MixProject do
   defp deps do
     [
       # Runtime
-      {:riddler, "~> 0.9"},
+      {:riddler, "~> 0.10"},
 
       # Dev / test
       {:ex_quality, "~> 0.16", only: :dev, runtime: false},
