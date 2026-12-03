@@ -16,8 +16,9 @@ What a secret question costs is stated in "What leaks" below. In short: the
 value typed into the obscured field sat in plain text in the renderer's
 client-side data model, in the field's DOM `value` and in the page's
 JavaScript heap until the submit, and it left the page in the action
-event's payload, which is the submit. A copy was still in the page's heap
-after the next screen was drawn. Every other place the proof looked was
+event's payload of every submit pressed while it was typed, the refused one
+included. A copy was still in the page's heap after the next screen was
+drawn. Every other place the proof looked was
 clean, each named below with how it was looked at. None of this says the
 mapping is safe.
 
@@ -51,9 +52,16 @@ string was found at each place it looked; captured text is written with
 it replaced by a marker.
 
 The steps, in order: draw the first screen; draw it again at a phone's
-width; press Continue with nothing typed (findings); fill the screen in,
-the sentinel in the obscured field; press Continue (the round trip); on the
-second screen tick the lending rules and press Register (done).
+width; press Continue with nothing typed (findings); fill the screen in
+but for the age, the sentinel in the obscured field, and press Continue
+(refused: findings again, with the sentinel typed); fill in the age and
+press Continue (the round trip); on the second screen tick the lending
+rules and press Register (done).
+
+The proof never hands the sentinel to the page except by typing it: each
+check reads what the page holds back out of it and searches it in the
+proof's own process, and each heap snapshot is taken before that step's
+reads.
 
 ## What mapped
 
@@ -61,9 +69,9 @@ Every element on the two screens was drawn with a basic catalog component,
 as `RiddlerA2UI`'s moduledoc table lists:
 
 - **Text and headings.** A `heading` drew as an `h1` once the page gave the
-  renderer a Markdown renderer (`@a2ui/markdown-it`). Without one, the
-  renderer drew the Markdown markers as text and warned on the console; a
-  host page must supply it.
+  renderer a Markdown renderer (`@a2ui/markdown-it`). In an earlier run of
+  the page without one, the renderer drew the Markdown markers as text and
+  warned on the console; a host page must supply it.
 - **Questions.** Text questions drew as text fields, the date question as a
   date input, the `integer` slider as a slider, the single choice as radio
   buttons with its presented value selected, the many choice as check
@@ -84,8 +92,8 @@ as `RiddlerA2UI`'s moduledoc table lists:
 ## What did not map, or mapped with a loss
 
 - **The screen title** ("Your details", "Your card") is not drawn; the
-  adapter lists it in `unmapped`, and the bridge received exactly that one
-  entry for each screen.
+  adapter lists it in `unmapped`, and the proof recorded exactly that one
+  entry in the bridge's answer for each screen.
 - **Help text** is not drawn and is not listed in `unmapped`. The three help
   texts on the first screen were checked absent from the page's text.
 - **A relative image source.** The logo's `/images/logo.svg` was requested
@@ -101,8 +109,10 @@ as `RiddlerA2UI`'s moduledoc table lists:
   cover it). The fixture has no level 6 heading, so the renderer was not
   observed drawing one.
 - **Back, progress.** The adapter lists `back` and `progress` as undrawn
-  parts when an answer carries them; neither screen's answer did in this
-  run, so neither was observed.
+  parts when an answer carries them. The proof recorded both screens'
+  answers with `moves.back` false and no `progress`, so neither was
+  observed. The second screen's own Back button is a button like any
+  other and drew as one.
 
 ## What the renderer did with weight and a row
 
@@ -130,29 +140,34 @@ The obscured field is an `<input type="password">` the renderer binds to
 `/responses/library_pin` in the surface's data model. Each place the proof
 looked, what it found, and how it looked:
 
-| Place | Before typing | After typing, before the submit | After the next screen was drawn | How it was observed |
-|---|---|---|---|---|
-| The renderer's client-side data model | absent | **the typed plaintext, at `/responses/library_pin`** | absent: the old surface was deleted and the next surface's data model does not hold it | a data model read in the page (`dataModel.get`, `hasPath`) on every surface the processor holds |
-| The obscured field's DOM `value` property | empty | **the typed plaintext** | no obscured field on the next screen | a DOM read of each password input's `value` |
-| The field's `value` attribute, and the serialized DOM | absent | absent | absent | `getAttribute('value')`, and a search of `document.documentElement.outerHTML` |
-| The page's visible text, URL and title | absent | absent | absent | `document.body.innerText`, `location.href`, `document.title` |
-| The page's JavaScript heap | not looked at | **present** | **present**, after a forced garbage collection; absent after the following submit | a heap snapshot through the browser's DevTools protocol, searched for the string, each taken after `HeapProfiler.collectGarbage` |
-| The action event's payload, as sent to the bridge | - | - | **the typed plaintext at `context.responses.library_pin`, and nowhere else in the payload** | the request body captured from the network as the page sent it; the payload's keys are `name`, `surfaceId`, `sourceComponentId`, `timestamp` and `context`, and it carries no data model beyond the bound responses |
-| The bridge's answer to that submit (the next surface's messages) | - | - | absent | the response body captured from the network |
-| The renderer's console and debug output | clean | clean | clean | every console message and page error captured for the whole run: one error, the logo's 404 |
-| The renderer's own warning and error events | none | none | none | `onWarning` and `onError` subscribed on every surface |
-| localStorage, sessionStorage | empty | empty | empty | every key read |
-| IndexedDB, Cache Storage | none | none | none | `indexedDB.databases()`, `caches.keys()` |
-| Cookies | none | none | none | `document.cookie` and the browser context's cookie jar |
-| The reference embedder's log and its SQLite store | - | - | absent | a search of the dev server's whole log output and of its database files (main, `-wal`, `-shm`) after the run |
-| The bridge's log | - | - | absent | a search of its log; it writes a route and a status per request and never a body |
+| Place | Before typing | Typed, before a submit | Typed, after the refused submit | After the next screen was drawn | How it was observed |
+|---|---|---|---|---|---|
+| The renderer's client-side data model | absent | **the typed plaintext, at `/responses/library_pin`** | **still there**: the field keeps its value | absent: the old surface was deleted and the next surface's data model does not hold it | a data model read (`dataModel.get`, `hasPath`) on every surface the processor holds |
+| The obscured field's DOM `value` property | empty | **the typed plaintext** | **the typed plaintext** | no obscured field on the next screen | a DOM read of each password input's `value` |
+| The field's `value` attribute, and the serialized DOM | absent | absent | absent | absent | `getAttribute('value')`, and a search of `document.documentElement.outerHTML` |
+| The page's visible text, URL and title | absent | absent | absent | absent | `document.body.innerText`, `location.href`, `document.title` |
+| The page's JavaScript heap | absent | **present** | **present** | **present**; absent after the following submit | a heap snapshot through the browser's DevTools protocol, searched for the string, each taken after `HeapProfiler.collectGarbage` and before that step's reads of the page |
+| The action event's payload, as sent to the bridge | - | - | **the typed plaintext** (the refused press) | **the typed plaintext** (the press that moved on) | the request body captured from the network as the page sent it; in both, the sentinel sits at `context.responses.library_pin` and nowhere else; the payload's keys are `name`, `surfaceId`, `sourceComponentId`, `timestamp` and `context`, and it carries no data model beyond the bound responses |
+| A later surface update: the findings `updateDataModel` | - | - | absent | - | the response body captured from the network |
+| A later surface update: the next surface's messages | - | - | - | absent | the response body captured from the network |
+| The renderer's console and debug output | clean | clean | clean | clean | every console message and page error captured by the proof for the whole run: one error, the logo's 404 |
+| The renderer's own warning and error events | none | none | none | none | `onWarning` and `onError` subscribed on every surface |
+| localStorage, sessionStorage | empty | empty | empty | empty | every key read |
+| IndexedDB, Cache Storage | none | none | none | none | `indexedDB.databases()`, `caches.keys()` |
+| Cookies | none | none | none | none | `document.cookie` and the browser context's cookie jar |
+| The reference embedder's log and its SQLite store | - | - | - | absent | searched by hand after the runs, not by the proof script: the dev server's whole log output and its database files (main, `-wal`, `-shm`) |
+| The bridge's log | - | - | - | absent | searched by hand after the runs; it writes a route and a status per request and never a body |
 
 The plain statement: the typed plaintext sits in the renderer's client-side
-data model, and in the field's DOM value, until the submit; the submit
-carries it to whatever receives the renderer's action, as it must for the
-host to check it; and the page's heap still held a copy after the next
-screen was drawn and a garbage collection ran. The proof did not determine
-which object held that copy.
+data model, and in the field's DOM value, until the submit that moves the
+screen on; a refused submit leaves it there. Every press of a button that
+raises an action carries it to whatever receives the action, a refused
+press included, as it must for the host to check it. The page's heap still
+held a copy after the next screen was drawn and a garbage collection ran,
+and none after the following submit. The proof did not determine which
+object held that copy; the string reached the page only through the
+browser's typing, which the heap search cannot tell apart from what the
+renderer kept.
 
 Two things read from the renderer's code and documentation rather than
 observed: a surface created with `sendDataModel` set makes the renderer

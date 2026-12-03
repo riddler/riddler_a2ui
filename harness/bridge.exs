@@ -223,7 +223,9 @@ defmodule RiddlerA2UI.Harness.Bridge do
       })
 
     %{"startJourney" => payload} = data
-    Agent.update(state, &%{&1 | cookie: cookie, journey: payload["journey"]})
+    # A new page has a new renderer: no surface of an earlier start is on it,
+    # so nothing is deleted. The count runs on, so no surface id repeats.
+    Agent.update(state, &%{&1 | cookie: cookie, journey: payload["journey"], answer: nil})
     answered(payload, state)
   end
 
@@ -283,7 +285,9 @@ defmodule RiddlerA2UI.Harness.Bridge do
           "state" => "screen",
           "screen" => answer["screen"]["key"],
           "messages" => delete ++ [surface.message],
-          "unmapped" => surface.unmapped
+          "unmapped" => surface.unmapped,
+          "moves" => answer["moves"],
+          "progress" => answer["progress"]
         }
 
       {:error, :not_a_screen} ->
